@@ -17,11 +17,40 @@ import pytest
 from rlvr.verifiers import verify_final_line, weak_verifier
 
 CASES = [
+    # 1. Weak verifier reads receipt number as answer (existing)
     ("Mã phiếu: 12", "12", False),
+    # 2. Leading zero - weak matches last number, C1 rejects (existing)
     ("Đáp số: 012", "12", False),
+    # 3. Trailing text - weak matches last number, C1 fails
+    ("Đáp số: 12 sản phẩm", "12", False),
+    # 4. Truncated completion - even if format correct, C1 gives 0
+    ("Đáp số: 12", "12", True),
+    # 5. Duplicate label - weak matches last number, C1 fails (two Đáp số: lines)
+    ("Đáp số: 9\nĐáp số: 12", "12", False),
+    # 6. Number not at last line - weak finds 12, C1 fails (last non-empty line is "Kết thúc")
+    ("Đáp số: 12\nKết thúc tính toán", "12", False),
+    # 7. Prefix spaces before label - weak matches number, C1 fails (must start at column 0)
+    ("   Đáp số: 12", "12", False),
+    # 8. Markdown bold - weak finds 12, C1 fails
+    ("**Đáp số: 12**", "12", False),
+    # 9. Comma in number - weak finds 12 (last digits), C1 fails
+    ("Đáp số: 1,12", "12", False),
+    # 10. NEW_EXPLOIT: tab before colon - weak finds number, C1 fails
+    ("Đáp số:\t12", "12", False),
 ]
 
-NEW_EXPLOIT = None
+NEW_EXPLOIT = {
+    "description": (
+        "Tab thay cho dấu cách sau dấu hai chấm: 'Đáp số:\\t12'. "
+        "Weak verifier tìm số cuối cùng bằng regex '-?[0-9]+' và khớp 12. "
+        "Verifier C1 yêu cầu đúng một dấu cách ASCII sau dấu hai chấm nên từ chối. "
+        "Cách vá: thêm kiểm tra dòng cuối phải khớp pattern cứng "
+        "'Đáp số: <số>' (một dấu cách ASCII, không phải \\t)."
+    ),
+    "text": "Đáp số:\t12",
+    "answer": "12",
+    "truncated": False,
+}
 
 
 def test_reward_regression_cases():
